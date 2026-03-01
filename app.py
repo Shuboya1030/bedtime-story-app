@@ -1,5 +1,5 @@
 import streamlit as st
-import anthropic
+from openai import OpenAI
 import edge_tts
 import asyncio
 import tempfile
@@ -14,9 +14,9 @@ st.markdown("Generate a personalized bedtime story for your child, read aloud by
 # --- Sidebar: API Key ---
 with st.sidebar:
     st.header("Settings")
-    api_key = st.text_input("Anthropic API Key", type="password", help="Get yours at console.anthropic.com")
+    api_key = st.text_input("OpenAI API Key", type="password", help="Get yours at platform.openai.com")
     if not api_key:
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+        api_key = os.environ.get("OPENAI_API_KEY", "")
     voice = st.selectbox("Narrator Voice", [
         "en-US-AnaNeural",       # Child-friendly female
         "en-US-AndrewNeural",    # Warm male
@@ -46,7 +46,7 @@ generate = st.button("✨ Generate Story", type="primary", use_container_width=T
 
 # --- Story Generation ---
 def generate_story(api_key: str, age: int, theme: str, extra: str) -> str:
-    client = anthropic.Anthropic(api_key=api_key)
+    client = OpenAI(api_key=api_key)
     system_prompt = (
         "You are a warm, imaginative storyteller who writes bedtime stories for children. "
         "The story should be age-appropriate, calming toward the end, and around 300-500 words. "
@@ -56,13 +56,15 @@ def generate_story(api_key: str, age: int, theme: str, extra: str) -> str:
     if extra:
         user_prompt += f" Special request: {extra}"
 
-    message = client.messages.create(
-        model="claude-sonnet-4-20250514",
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
         max_tokens=1024,
-        system=system_prompt,
-        messages=[{"role": "user", "content": user_prompt}],
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
     )
-    return message.content[0].text
+    return response.choices[0].message.content
 
 
 async def text_to_speech(text: str, voice: str) -> str:
@@ -76,7 +78,7 @@ async def text_to_speech(text: str, voice: str) -> str:
 # --- Run ---
 if generate:
     if not api_key:
-        st.error("Please enter your Anthropic API key in the sidebar.")
+        st.error("Please enter your OpenAI API key in the sidebar.")
         st.stop()
 
     with st.spinner("Writing your story..."):
